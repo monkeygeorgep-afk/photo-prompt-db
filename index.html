@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0c">
+<title>照片提示詞資料庫</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap');
+:root{
+  --bg:#0a0a0c;--s1:#111115;--s2:#18181f;--s3:#222230;
+  --border:#2d2d3d;--border2:#3d3d55;
+  --gold:#c9a96e;--gold2:#e8d5a3;--gold3:#7a5c2e;
+  --text:#e8e6e0;--muted:#7a7a90;--muted2:#555570;
+  --blue:#6a9fd8;--purple:#a07ec8;--green:#6ab88a;--red:#d06060;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── SETUP ── */
+.setup{position:fixed;inset:0;background:var(--bg);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+.setup-box{background:var(--s1);border:1px solid var(--border);border-radius:16px;padding:32px;width:100%;max-width:480px}
+.setup-logo{font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--gold);margin-bottom:4px}
+.setup-desc{font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:24px}
+.setup-desc a{color:var(--gold);text-decoration:none}
+.form-row{margin-bottom:14px}
+.form-label{font-size:10px;color:var(--gold);font-weight:500;letter-spacing:1px;margin-bottom:6px;display:block}
+.form-input{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-family:'Noto Sans TC',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.form-input:focus{border-color:var(--gold)}
+.form-input::placeholder{color:var(--muted2)}
+.form-hint{font-size:10px;color:var(--muted2);margin-top:4px;line-height:1.5}
+.setup-btn{width:100%;padding:12px;background:var(--gold);border:none;border-radius:8px;color:#0a0a0c;font-weight:700;font-size:14px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;margin-top:8px;transition:background .15s}
+.setup-btn:hover{background:var(--gold2)}
+.setup-note{margin-top:16px;padding:12px;background:var(--s2);border:1px solid var(--border);border-radius:8px;font-size:10px;color:var(--muted);line-height:1.7}
+.setup-note b{color:var(--text)}
+
+/* ── HEADER ── */
+.hdr{background:rgba(10,10,12,.96);border-bottom:1px solid var(--border);padding:0 18px;height:56px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;backdrop-filter:blur(16px)}
+.logo{font-family:'Cormorant Garamond',serif;font-size:17px;color:var(--gold);white-space:nowrap;flex-shrink:0}
+.logo small{font-family:'Noto Sans TC',sans-serif;font-size:9px;color:var(--muted);letter-spacing:2px;display:block;margin-top:1px}
+.sync-indicator{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--muted2);transition:all .3s}
+.sync-dot.ok{background:var(--green)}
+.sync-dot.busy{background:var(--gold);animation:pulse .7s ease-in-out infinite}
+.sync-dot.err{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.sync-label{font-size:9px;color:var(--muted2);letter-spacing:.5px}
+.hdr-search{flex:1;position:relative}
+.hdr-search input{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:7px;padding:7px 12px 7px 32px;color:var(--text);font-family:'Noto Sans TC',sans-serif;font-size:13px;outline:none;transition:border-color .2s}
+.hdr-search input:focus{border-color:var(--gold)}
+.hdr-search input::placeholder{color:var(--muted2)}
+.hdr-search .si{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.45;pointer-events:none}
+.hdr-right{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.ibtn{width:34px;height:34px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.ibtn:hover{border-color:var(--border2);color:var(--text)}
+.add-btn{padding:7px 14px;background:var(--gold);border:none;border-radius:7px;color:#0a0a0c;font-weight:700;font-size:12px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:background .15s;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.add-btn:hover{background:var(--gold2)}
+.hdr-count{font-size:10px;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.hdr-count b{color:var(--gold)}
+
+/* ── LAYOUT ── */
+.app-wrap{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 56px)}
+
+/* ── SIDEBAR ── */
+.sidebar{background:var(--s1);border-right:1px solid var(--border);padding:14px 12px;overflow-y:auto;position:sticky;top:56px;height:calc(100vh - 56px)}
+.sb-sec{margin-bottom:20px}
+.sb-ttl{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--muted2);margin-bottom:10px;font-weight:500}
+.sb-grp{margin-bottom:12px}
+.sb-lbl{font-size:10px;color:var(--gold);font-weight:500;margin-bottom:5px;display:flex;align-items:center;gap:3px}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.ftag{padding:2px 7px;border-radius:12px;font-size:10px;background:var(--s2);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .15s;user-select:none}
+.ftag:hover{border-color:var(--border2);color:var(--text)}
+.ftag.on{background:rgba(201,169,110,.12);border-color:var(--gold);color:var(--gold)}
+.clear-btn{width:100%;padding:5px;background:transparent;border:1px dashed var(--border);border-radius:6px;color:var(--muted2);font-size:10px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s;margin-top:6px}
+.clear-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* ── MAIN ── */
+.main{padding:14px 18px;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.vbtns{display:flex;gap:3px}
+.vbtn{padding:5px 10px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s}
+.vbtn.on{background:var(--gold);border-color:var(--gold);color:#0a0a0c;font-weight:600}
+.sort-sel{background:var(--s2);border:1px solid var(--border);border-radius:6px;padding:4px 7px;color:var(--muted);font-size:10px;cursor:pointer;outline:none;font-family:'Noto Sans TC',sans-serif}
+.tb-r{margin-left:auto;font-size:10px;color:var(--muted)}
+
+/* ── GRID ── */
+#grid.gv{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+#grid.lv{display:flex;flex-direction:column;gap:8px}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:10px;overflow:hidden;cursor:pointer;transition:all .2s;-webkit-tap-highlight-color:transparent}
+.card:hover{border-color:var(--gold);box-shadow:0 4px 20px rgba(201,169,110,.1);transform:translateY(-1px)}
+.card:active{transform:scale(.98)}
+.gv .card-img{aspect-ratio:3/4;overflow:hidden;background:var(--s3);position:relative}
+.gv .card-img img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.card:hover .card-img img{transform:scale(1.04)}
+.no-img{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--muted2)}
+.ni-ico{font-size:24px;opacity:.3}
+.ni-nm{font-size:9px;opacity:.4;padding:0 8px;text-align:center;word-break:break-all}
+.gv .card-bd{padding:10px 12px}
+.gv .card-id{font-size:9px;color:var(--muted2);font-family:monospace;letter-spacing:1px;margin-bottom:3px}
+.gv .card-title{font-size:12px;font-weight:500;color:var(--gold2);margin-bottom:6px;line-height:1.4}
+.gv .card-snip{font-size:10px;color:var(--text);opacity:.6;line-height:1.5;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ctags{display:flex;flex-wrap:wrap;gap:3px}
+.ct{font-size:9px;padding:2px 6px;border-radius:10px;background:var(--s3);border:1px solid var(--border)}
+.ct.s{border-color:rgba(201,169,110,.3);color:var(--gold)}
+.ct.sc{border-color:rgba(106,159,216,.3);color:var(--blue)}
+.ct.m{border-color:rgba(160,126,200,.3);color:var(--purple)}
+.lv .card{display:flex}
+.lv .card-img{width:72px;flex-shrink:0;overflow:hidden;background:var(--s3)}
+.lv .card-img img{width:100%;height:100%;object-fit:cover}
+.lv .card-bd{padding:8px 12px;flex:1;min-width:0}
+.lv .card-id{font-size:9px;color:var(--muted2);font-family:monospace;margin-bottom:2px}
+.lv .card-title{font-size:12px;font-weight:500;color:var(--gold2);margin-bottom:3px}
+.lv .card-snip{font-size:10px;color:var(--text);opacity:.55;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px}
+.cloud-badge{position:absolute;top:6px;right:6px;background:rgba(106,184,138,.85);border-radius:10px;padding:1px 6px;font-size:8px;color:#fff;font-weight:600}
+.local-badge{position:absolute;top:6px;right:6px;background:rgba(201,169,110,.8);border-radius:10px;padding:1px 6px;font-size:8px;color:#0a0a0c;font-weight:600}
+.empty{text-align:center;padding:60px 20px;color:var(--muted)}
+.empty-ico{font-size:36px;opacity:.35;margin-bottom:12px}
+.empty p{font-size:12px;line-height:1.7}
+
+/* ── OVERLAY ── */
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:500;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;backdrop-filter:blur(6px)}
+.ov.open{display:flex}
+@keyframes mIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.mx{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;background:var(--s3);border:1px solid var(--border);color:var(--muted);cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;transition:all .15s;z-index:1;flex-shrink:0}
+.mx:hover{border-color:var(--red);color:var(--red)}
+
+/* ── DETAIL ── */
+.det-modal{background:var(--s1);border:1px solid var(--border);border-radius:14px;width:100%;max-width:820px;margin:auto;position:relative;animation:mIn .2s ease}
+.det-inner{display:grid;grid-template-columns:260px 1fr}
+.det-photo{background:var(--s3);border-radius:14px 0 0 14px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:340px;position:relative}
+.det-photo img{width:100%;height:100%;object-fit:cover}
+.det-ph{color:var(--muted2);text-align:center;padding:24px 14px}
+.det-ph .ph-ico{font-size:36px;opacity:.2;display:block;margin-bottom:6px}
+.det-ph .ph-hint{font-size:10px;color:var(--muted2);line-height:1.5}
+.upload-photo-btn{margin-top:8px;padding:5px 12px;background:var(--s2);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:10px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s;display:inline-block}
+.upload-photo-btn:hover{border-color:var(--gold);color:var(--gold)}
+.det-body{padding:18px 22px;overflow-y:auto;max-height:85vh}
+.det-meta{margin-bottom:14px}
+.det-id{font-size:9px;color:var(--muted2);letter-spacing:2px;font-family:monospace;margin-bottom:3px;display:flex;align-items:center;gap:6px}
+.det-title{font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--gold2);line-height:1.3;margin-bottom:2px}
+.det-file{font-size:10px;color:var(--muted2)}
+.pg{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.pb{background:var(--s2);border:1px solid var(--border);border-radius:7px;padding:9px 11px}
+.pb.full{grid-column:1/-1}
+.pb-t{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:5px}
+.pb-c{font-size:11px;color:var(--text);line-height:1.7;opacity:.9}
+.det-tags{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}
+.det-acts{display:flex;gap:6px;flex-wrap:wrap}
+.act-btn{padding:7px 14px;border-radius:7px;font-size:11px;cursor:pointer;font-family:'Noto Sans TC',sans-serif;transition:all .15s;display:flex;align-items:center;gap:5px;border:none}
+.act-copy{background:var(--gold);color:#0a0a0c;font-weight:600}
+.act-copy:hover{background:var(--gold2)}
+.act-del{background:transparent;color:var(--muted);border:1px solid var(--border)}
+.act-del:hover{border-color:var(--red);color:var(--red)}
+
+/* ── UPLOAD ── */
+.up-modal{background:var(--s1);border:1px solid var(--border);border-radius:14px;width:100%;max-width:600px;margin:auto;animation:mIn .2s ease;position:relative}
+.up-hdr{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.up-title{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--gold2)}
+.up-body{padding:16px 20px}
+.drop-zone{border:2px dashed var(--border2);border-radius:9px;padding:32px 16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--s2);margin-bottom:12px}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--gold);background:rgba(201,169,110,.05)}
+.drop-ico{font-size:30px;margin-bottom:7px;opacity:.5}
+.drop-txt{font-size:12px;color:var(--muted);margin-bottom:3px}
+.drop-hint{font-size:10px;color:var(--muted2)}
+.prev-wrap{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.prev-thumb{width:72px;height:72px;border-radius:7px;overflow:hidden;border:1px solid var(--border);background:var(--s3);position:relative;flex-shrink:0}
+.prev-thumb img{width:100%;height:100%;object-fit:cover}
+.prev-rm{position:absolute;top:2px;right:2px;width:15px;height:15px;border-radius:50%;background:rgba(0,0,0,.75);border:none;color:#fff;font-size:9px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.prog-wrap{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;max-height:150px;overflow-y:auto}
+.prog-item{display:flex;align-items:center;gap:7px;background:var(--s3);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:10px}
+.prog-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);opacity:.8}
+.prog-badge{padding:2px 6px;border-radius:8px;font-size:9px;font-weight:600}
+.pb-wait{background:var(--s2);color:var(--muted2)}
+.pb-run{background:rgba(201,169,110,.12);color:var(--gold)}
+.pb-ok{background:rgba(106,184,138,.12);color:var(--green)}
+.pb-fail{background:rgba(208,96,96,.12);color:var(--red)}
+.ai-bar-wrap{background:var(--s2);border:1px solid var(--border);border-radius:7px;padding:9px 12px;margin-bottom:12px;display:none}
+.ai-bar-wrap.show{display:block}
+.ai-txt{font-size:10px;color:var(--gold);display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.bar{height:2px;background:var(--border);border-radius:1px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--gold3),var(--gold),var(--gold2));animation:barA 1.5s ease-in-out infinite;width:60%;border-radius:1px}
+@keyframes barA{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.spin{animation:spin .9s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.up-foot{display:flex;gap:7px;justify-content:flex-end}
+.up-note{background:var(--s2);border:1px solid var(--border);border-radius:7px;padding:9px 12px;margin-bottom:12px;font-size:10px;color:var(--muted);line-height:1.7}
+.up-note b{color:var(--text)}
+.up-note .icon{margin-right:4px}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:18px;right:18px;z-index:999;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:8px 13px;font-size:11px;color:var(--text);display:flex;align-items:center;gap:6px;transform:translateY(60px);opacity:0;transition:all .22s;pointer-events:none;max-width:260px;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+.toast.show{transform:translateY(0);opacity:1}
+.td{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.td.ok{background:var(--green)}
+.td.err{background:var(--red)}
+.td.warn{background:var(--gold)}
+mark{background:rgba(201,169,110,.2);color:var(--gold2);border-radius:2px;padding:0 1px}
+
+/* ── MOBILE ── */
+@media(max-width:680px){
+  .app-wrap{grid-template-columns:1fr}
+  .sidebar{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);padding:10px}
+  .det-inner{grid-template-columns:1fr}
+  .det-photo{height:240px;border-radius:14px 14px 0 0;min-height:unset}
+  .pg{grid-template-columns:1fr}
+  #grid.gv{grid-template-columns:repeat(2,1fr);gap:8px}
+  .hdr-count{display:none}
+  .hdr{padding:0 12px;gap:8px;height:52px}
+  .logo small{display:none}
+  .main{padding:10px 12px}
+}
+@media(max-width:380px){
+  #grid.gv{grid-template-columns:1fr}
+}
+
+/* ── PWA BOTTOM SAFE AREA ── */
+@supports(padding-bottom: env(safe-area-inset-bottom)){
+  .hdr{padding-top:0;padding-top:env(safe-area-inset-top)}
+  .toast{bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ SETUP SCREEN ═══ -->
+<div class="setup" id="setup">
+  <div class="setup-box">
+    <div class="setup-logo">✦ PROMPT DB</div>
+    <div class="setup-desc">
+      歡迎使用照片提示詞資料庫。<br>
+      請填入 <a href="https://supabase.com" target="_blank">Supabase</a> 連線資訊，讓提示詞在手機與電腦間自動同步。<br>
+      <span style="color:var(--gold);font-size:11px">照片僅存在各裝置本機，提示詞文字會同步至雲端。</span>
+    </div>
+
+    <div class="form-row">
+      <label class="form-label">SUPABASE PROJECT URL</label>
+      <input class="form-input" id="cfgUrl" type="url" placeholder="https://xxxxxxxxxx.supabase.co">
+      <div class="form-hint">Project Settings → API → Project URL</div>
+    </div>
+    <div class="form-row">
+      <label class="form-label">SUPABASE ANON KEY</label>
+      <input class="form-input" id="cfgKey" type="text" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+      <div class="form-hint">Project Settings → API → anon public key</div>
+    </div>
+
+    <div class="setup-note">
+      <b>🔒 資料安全說明</b><br>
+      Supabase Anon Key 是公開的讀寫金鑰，適合個人使用。API Key 只儲存在你的瀏覽器本機，不會上傳到任何地方。
+    </div>
+
+    <button class="setup-btn" onclick="doSetup()">✓ 儲存並開始使用</button>
+  </div>
+</div>
+
+<!-- ═══ HEADER ═══ -->
+<header class="hdr">
+  <div class="logo">✦ PROMPT DB<small>照片提示詞資料庫</small></div>
+  <div class="sync-indicator" id="syncIndicator" onclick="manualSync()" style="cursor:pointer" title="點擊手動同步">
+    <div class="sync-dot" id="syncDot"></div>
+    <span class="sync-label" id="syncLabel">連線中</span>
+  </div>
+  <div class="hdr-search">
+    <span class="si">🔍</span>
+    <input type="text" id="searchInput" placeholder="搜尋提示詞、髮型、服裝...">
+  </div>
+  <div class="hdr-right">
+    <button class="ibtn" onclick="manualSync()" title="同步">↻</button>
+    <button class="ibtn" onclick="doExport()" title="匯出">⬇</button>
+    <button class="ibtn" onclick="openSettings()" title="設定">⚙</button>
+    <button class="add-btn" onclick="openUpload()">＋ 新增</button>
+  </div>
+  <div class="hdr-count">共 <b id="totalCnt">0</b> 筆 · 顯示 <b id="showCnt">0</b> 筆</div>
+</header>
+
+<!-- ═══ APP ═══ -->
+<div class="app-wrap">
+  <aside class="sidebar">
+    <div class="sb-sec">
+      <div class="sb-ttl">篩選條件</div>
+      <div class="sb-grp"><div class="sb-lbl">📸 拍攝風格</div><div class="tags" id="fStyle"></div></div>
+      <div class="sb-grp"><div class="sb-lbl">🏙 場景類型</div><div class="tags" id="fScene"></div></div>
+      <div class="sb-grp"><div class="sb-lbl">✨ 氛圍情緒</div><div class="tags" id="fMood"></div></div>
+      <div class="sb-grp"><div class="sb-lbl">👗 服裝風格</div><div class="tags" id="fOutfit"></div></div>
+      <button class="clear-btn" onclick="clearAll()">✕ 清除全部篩選</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="toolbar">
+      <div class="vbtns">
+        <button class="vbtn on" id="vG" onclick="setView('g')">⊞</button>
+        <button class="vbtn" id="vL" onclick="setView('l')">☰</button>
+      </div>
+      <select class="sort-sel" onchange="setSort(this.value)">
+        <option value="newest">最新優先</option>
+        <option value="oldest">最舊優先</option>
+        <option value="title">標題排序</option>
+      </select>
+      <div class="tb-r" id="tbR"></div>
+    </div>
+    <div id="grid" class="gv"></div>
+    <div id="emptyState" class="empty" style="display:none">
+      <div class="empty-ico">🔎</div>
+      <p>找不到符合條件的照片<br><small style="opacity:.4">試試其他關鍵字或清除篩選</small></p>
+    </div>
+  </main>
+</div>
+
+<!-- ═══ DETAIL OVERLAY ═══ -->
+<div class="ov" id="detOv" onclick="closeDetOv(event)">
+  <div class="det-modal">
+    <button class="mx" onclick="closeDet()">✕</button>
+    <div class="det-inner">
+      <div class="det-photo" id="detPhoto"></div>
+      <div class="det-body" id="detBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ UPLOAD OVERLAY ═══ -->
+<div class="ov" id="upOv" onclick="closeUpOv(event)">
+  <div class="up-modal">
+    <div class="up-hdr">
+      <div class="up-title">＋ 新增照片</div>
+      <button class="mx" style="position:static" onclick="closeUp()">✕</button>
+    </div>
+    <div class="up-body">
+      <div class="up-note">
+        <span class="icon">💡</span><b>說明：</b>照片僅儲存在你目前使用的裝置，提示詞文字會同步至雲端。<br>
+        若要在其他裝置也看到照片，請在該裝置重新上傳同一張照片，提示詞會自動從雲端載入配對。
+      </div>
+      <div class="drop-zone" id="dropZone"
+           ondragover="doDrag(event,true)" ondragleave="doDrag(event,false)"
+           ondrop="doDrop(event)" onclick="document.getElementById('fileInput').click()">
+        <div class="drop-ico">📷</div>
+        <div class="drop-txt">點擊或拖曳照片至此</div>
+        <div class="drop-hint">支援 JPG、PNG、WebP · 可多選</div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" multiple style="display:none" onchange="onFiles(this.files)">
+      <div class="prev-wrap" id="prevWrap"></div>
+      <div class="prog-wrap" id="progWrap" style="display:none"></div>
+      <div class="ai-bar-wrap" id="aiBar">
+        <div class="ai-txt"><span class="spin">⚙</span><span id="aiTxt">AI 分析中...</span></div>
+        <div class="bar"><div class="bar-fill"></div></div>
+      </div>
+      <div class="up-foot">
+        <button class="act-btn act-del" onclick="closeUp()">取消</button>
+        <button class="act-btn act-copy" id="analyzeBtn" onclick="doAnalyze()" disabled style="background:var(--gold)">✦ AI 分析並加入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="toast" id="toast"><div class="td ok" id="td"></div><span id="tm"></span></div>
+
+<script>
+// ════════════════════════════════
+//  ★ 設定區：填入你的 Supabase 資訊
+//    （已在設定頁面填入後會自動儲存，
+//     若要硬編碼可在此填入）
+// ════════════════════════════════
+const HARDCODED_URL = ''; // 例：'https://abcde.supabase.co'
+const HARDCODED_KEY = ''; // 例：'eyJhbGci...'
+
+// ════════════════════════════════
+//  CONFIG
+// ════════════════════════════════
+const CFG_KEY   = 'pdb_cfg_v1';
+const LOCAL_KEY = 'pdb_local_v1';
+const IMG_KEY   = 'pdb_imgs_v1';   // 照片分開存（避免超過LocalStorage限制）
+
+let cfg = {};
+let DB  = [];       // 文字資料（來自Supabase）
+let localImgs = {}; // 照片 {id: dataUrl}（來自LocalStorage）
+let filters = {style:[],scene:[],mood:[],outfit:[]};
+let searchQ = '';
+let viewMode = 'g';
+let sortMode = 'newest';
+let pendingFiles = [];
+
+// ═══ FILTER OPTIONS ═══
+const OPTS = {
+  style:  ['日系','韓系','AI生成','底片膠片','商業形象照','電影感人像','戶外寫真','室內寫真','Cosplay','短影音','學院風','電梯鏡拍','街頭時尚','生活街拍'],
+  scene:  ['戶外草地','戶外公園','戶外街頭','戶外海灘','田園鄉村','歐洲廣場','台北街頭','台灣騎樓','台灣海灘','日式建築','現代建築','室內廚房','室內臥室','室內咖啡廳','室內書房','室內居家','室內健身房','電梯內','夜間球場','廢棄建築'],
+  mood:   ['甜美可愛','日系偶像','元氣萌系','清新自然','浪漫柔美','冷豔性感','都市時尚','知性文藝','慵懶性感','電影戲劇','陽光活力','夢幻唯美','復古甜酷','生活美學'],
+  outfit: ['睡衣居家風','白色洋裝','碎花洋裝','格紋服裝','牛仔系列','運動服裝','蕾絲睡衣','制服學院風','Cosplay','啦啦隊服','度假風','鉤針針織','短版上衣','黑色蕾絲','電影感']
+};
+
+// ════════════════════════════════
+//  INIT
+// ════════════════════════════════
+function init(){
+  // 載入設定
+  try{ cfg = JSON.parse(localStorage.getItem(CFG_KEY)||'{}'); }catch(e){ cfg={}; }
+
+  // 硬編碼覆蓋（若有填）
+  if(HARDCODED_URL && HARDCODED_KEY){
+    cfg.url = HARDCODED_URL;
+    cfg.key = HARDCODED_KEY;
+    localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  }
+
+  // 載入本機照片
+  try{ localImgs = JSON.parse(localStorage.getItem(IMG_KEY)||'{}'); }catch(e){ localImgs={}; }
+
+  // 載入本機資料（離線備份）
+  try{ DB = JSON.parse(localStorage.getItem(LOCAL_KEY)||'[]'); }catch(e){ DB=[]; }
+
+  // 建立篩選標籤
+  buildFilters();
+
+  // 事件
+  document.getElementById('searchInput').addEventListener('input', e=>{ searchQ=e.target.value.trim(); render(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeDet(); closeUp(); } });
+
+  // 若已設定 → 直接啟動
+  if(cfg.url && cfg.key){
+    document.getElementById('setup').style.display = 'none';
+    render();
+    syncFromCloud();
+    // 自動同步：進入前台或每60秒
+    setInterval(()=>{ if(!document.hidden) syncFromCloud(); }, 60000);
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncFromCloud(); });
+  }
+}
+
+// ════════════════════════════════
+//  SETUP & SETTINGS
+// ════════════════════════════════
+function doSetup(){
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  if(!url || !key){ toast('請填入完整的 URL 和 API Key', 'err'); return; }
+  if(!url.includes('supabase.co')){ toast('URL 格式不正確', 'err'); return; }
+  cfg = {url, key};
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  document.getElementById('setup').style.display = 'none';
+  buildFilters();
+  render();
+  syncFromCloud();
+  setInterval(()=>{ if(!document.hidden) syncFromCloud(); }, 60000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncFromCloud(); });
+}
+
+function openSettings(){
+  const url = prompt('Supabase Project URL（清空則無法同步）:', cfg.url||'');
+  if(url === null) return;
+  if(!url){ toast('已清除連線設定，切換為離線模式','warn'); cfg={}; localStorage.removeItem(CFG_KEY); setSyncUI('off','離線模式'); return; }
+  const key = prompt('Supabase Anon Key:', cfg.key||'');
+  if(!key) return;
+  cfg = {url:url.trim(), key:key.trim()};
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  toast('設定已儲存，同步中...','warn');
+  syncFromCloud();
+}
+
+// ════════════════════════════════
+//  SUPABASE API
+// ════════════════════════════════
+async function sbReq(path, method='GET', body=null){
+  if(!cfg.url||!cfg.key) throw new Error('未設定 Supabase');
+  const headers = {
+    'apikey': cfg.key,
+    'Authorization': 'Bearer '+cfg.key,
+    'Content-Type': 'application/json',
+  };
+  if(method==='POST') headers['Prefer'] = 'return=representation';
+  const opts = {method, headers};
+  if(body) opts.body = JSON.stringify(body);
+  const res = await fetch(cfg.url+'/rest/v1/'+path, opts);
+  if(!res.ok){
+    const t = await res.text();
+    throw new Error(`${res.status}: ${t.substring(0,120)}`);
+  }
+  return res.status===204 ? null : res.json();
+}
+
+async function syncFromCloud(){
+  if(!cfg.url||!cfg.key){ setSyncUI('off','離線模式'); return; }
+  setSyncUI('busy','同步中...');
+  try{
+    const rows = await sbReq('photos?select=*&order=created_at.desc');
+    if(rows){ DB = rows; localStorage.setItem(LOCAL_KEY, JSON.stringify(DB)); }
+    render();
+    setSyncUI('ok', '已同步 · '+new Date().toLocaleTimeString('zh-TW'));
+  }catch(e){
+    console.error('Sync error:', e);
+    setSyncUI('err', '同步失敗：'+e.message.substring(0,40));
+    toast('同步失敗，使用本機資料', 'err');
+  }
+}
+
+async function pushRecord(rec){
+  if(!cfg.url||!cfg.key) return;
+  try{
+    setSyncUI('busy','上傳中...');
+    // Remove img field before pushing to cloud (photo stays local)
+    const {img, ...cloudRec} = rec;
+    await sbReq('photos', 'POST', cloudRec);
+    setSyncUI('ok','已同步 · '+new Date().toLocaleTimeString('zh-TW'));
+  }catch(e){
+    console.error('Push error:', e);
+    setSyncUI('err','上傳失敗');
+    toast('提示詞上傳失敗，已儲存本機', 'err');
+  }
+}
+
+async function deleteFromCloud(id){
+  if(!cfg.url||!cfg.key) return;
+  try{ await sbReq(`photos?id=eq.${encodeURIComponent(id)}`, 'DELETE'); }
+  catch(e){ console.error(e); }
+}
+
+function setSyncUI(status, label=''){
+  const dot = document.getElementById('syncDot');
+  const lbl = document.getElementById('syncLabel');
+  dot.className = 'sync-dot '+(status==='ok'?'ok':status==='busy'?'busy':status==='err'?'err':'');
+  lbl.textContent = label;
+}
+
+function manualSync(){
+  if(cfg.url && cfg.key){ syncFromCloud().then(()=>toast('✓ 已手動同步')); }
+  else toast('請先設定 Supabase 連線（點選 ⚙ 圖示）','warn');
+}
+
+// ════════════════════════════════
+//  LOCAL IMG STORAGE
+// ════════════════════════════════
+function saveImg(id, dataUrl){
+  localImgs[id] = dataUrl;
+  try{ localStorage.setItem(IMG_KEY, JSON.stringify(localImgs)); }
+  catch(e){
+    // 若空間不足，移除最舊的幾張
+    const keys = Object.keys(localImgs);
+    if(keys.length > 5){ delete localImgs[keys[0]]; }
+    try{ localStorage.setItem(IMG_KEY, JSON.stringify(localImgs)); }catch(e2){}
+    toast('本機照片儲存空間不足，部分照片可能遺失', 'warn');
+  }
+}
+function deleteImg(id){ delete localImgs[id]; try{ localStorage.setItem(IMG_KEY, JSON.stringify(localImgs)); }catch(e){} }
+
+// ════════════════════════════════
+//  FILTER & RENDER
+// ════════════════════════════════
+function buildFilters(){
+  ['style','scene','mood','outfit'].forEach(cat=>{
+    const el = document.getElementById('f'+cat.charAt(0).toUpperCase()+cat.slice(1));
+    el.innerHTML = '';
+    OPTS[cat].forEach(v=>{
+      const s = document.createElement('span');
+      s.className = 'ftag'+(filters[cat].includes(v)?' on':'');
+      s.textContent = v;
+      s.onclick = ()=>{
+        const arr=filters[cat], i=arr.indexOf(v);
+        i>=0?(arr.splice(i,1),s.classList.remove('on')):(arr.push(v),s.classList.add('on'));
+        render();
+      };
+      el.appendChild(s);
+    });
+  });
+}
+
+function clearAll(){
+  filters={style:[],scene:[],mood:[],outfit:[]};
+  document.querySelectorAll('.ftag.on').forEach(t=>t.classList.remove('on'));
+  document.getElementById('searchInput').value = '';
+  searchQ = '';
+  render();
+}
+
+function match(p){
+  if(searchQ){
+    const q=searchQ.toLowerCase();
+    const txt=[p.title,p.file,p.hair,p.clothing,p.accessory,p.pose,p.expression,p.scene_desc,p.light,p.angle,p.photo_style,...(p.style||[]),...(p.scene||[]),...(p.mood||[]),...(p.outfit||[])].join(' ').toLowerCase();
+    if(!txt.includes(q)) return false;
+  }
+  const chk=(fa,pa)=>!fa.length||fa.some(f=>(pa||[]).some(s=>s.includes(f)||f.includes(s)));
+  return chk(filters.style,p.style)&&chk(filters.scene,p.scene)&&chk(filters.mood,p.mood)&&chk(filters.outfit,p.outfit);
+}
+
+function hl(str){
+  if(!searchQ||!str) return str||'';
+  return str.replace(new RegExp(searchQ.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`);
+}
+
+function sorted(arr){
+  const a=[...arr];
+  if(sortMode==='newest') a.sort((x,y)=>(y.created_at||y.id).localeCompare(x.created_at||x.id));
+  else if(sortMode==='oldest') a.sort((x,y)=>(x.created_at||x.id).localeCompare(y.created_at||y.id));
+  else a.sort((x,y)=>(x.title||'').localeCompare(y.title||'','zh-TW'));
+  return a;
+}
+
+function setSort(v){ sortMode=v; render(); }
+
+function render(){
+  const fil = sorted(DB.filter(match));
+  document.getElementById('totalCnt').textContent = DB.length;
+  document.getElementById('showCnt').textContent  = fil.length;
+  document.getElementById('tbR').textContent = `共 ${fil.length} / ${DB.length} 筆`;
+
+  const grid  = document.getElementById('grid');
+  const empty = document.getElementById('emptyState');
+  if(!fil.length){ grid.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display = 'none';
+
+  const imgEl = (p) => {
+    const img = localImgs[p.id];
+    if(img) return `<img src="${img}" alt="${p.title||''}" loading="lazy">`;
+    return `<div class="no-img"><span class="ni-ico">🖼</span><span class="ni-nm">${p.file||''}</span></div>`;
+  };
+  const badge = (p) => localImgs[p.id]
+    ? `<span class="cloud-badge">📷</span>`
+    : `<span class="local-badge">☁</span>`;
+
+  if(viewMode==='g'){
+    grid.innerHTML = fil.map(p=>`
+      <div class="card" onclick="openDet('${p.id}')">
+        <div class="card-img" style="position:relative">
+          ${imgEl(p)}${badge(p)}
+        </div>
+        <div class="card-bd">
+          <div class="card-id">${p.id}</div>
+          <div class="card-title">${hl(p.title||'')}</div>
+          <div class="card-snip">${hl(p.hair||'')} · ${hl((p.clothing||'').substring(0,45))}</div>
+          <div class="ctags">
+            ${(p.style||[]).slice(0,2).map(t=>`<span class="ct s">${t}</span>`).join('')}
+            ${(p.scene||[]).slice(0,1).map(t=>`<span class="ct sc">${t}</span>`).join('')}
+            ${(p.mood||[]).slice(0,1).map(t=>`<span class="ct m">${t}</span>`).join('')}
+          </div>
+        </div>
+      </div>`).join('');
+  } else {
+    grid.innerHTML = fil.map(p=>`
+      <div class="card" onclick="openDet('${p.id}')">
+        <div class="card-img">${imgEl(p)}</div>
+        <div class="card-bd">
+          <div class="card-id">${p.id}</div>
+          <div class="card-title">${hl(p.title||'')}</div>
+          <div class="card-snip">${hl((p.hair||'').substring(0,50))} · ${hl((p.clothing||'').substring(0,50))}</div>
+          <div class="ctags">
+            ${(p.style||[]).map(t=>`<span class="ct s">${t}</span>`).join('')}
+            ${(p.scene||[]).slice(0,2).map(t=>`<span class="ct sc">${t}</span>`).join('')}
+          </div>
+        </div>
+      </div>`).join('');
+  }
+}
+
+function setView(v){
+  viewMode = v;
+  document.getElementById('grid').className = v==='g'?'gv':'lv';
+  document.getElementById('vG').classList.toggle('on', v==='g');
+  document.getElementById('vL').classList.toggle('on', v==='l');
+  render();
+}
+
+// ════════════════════════════════
+//  DETAIL
+// ════════════════════════════════
+function openDet(id){
+  const p = DB.find(x=>x.id===id); if(!p) return;
+  const img = localImgs[p.id];
+  const hasCloud = !!(cfg.url && cfg.key);
+
+  document.getElementById('detPhoto').innerHTML = img
+    ? `<img src="${img}" alt="${p.title||''}">`
+    : `<div class="det-ph">
+        <span class="ph-ico">🖼</span>
+        <span class="ph-hint">此裝置尚無照片<br>點擊下方按鈕上傳</span>
+        <br><label class="upload-photo-btn" for="singleFileInput">📷 上傳照片</label>
+        <input type="file" id="singleFileInput" accept="image/*" style="display:none" onchange="attachPhoto('${p.id}',this)">
+      </div>`;
+
+  document.getElementById('detBody').innerHTML = `
+    <div class="det-meta">
+      <div class="det-id">
+        # ${p.id}
+        ${img ? '<span style="font-size:9px;padding:1px 6px;background:rgba(106,184,138,.15);color:var(--green);border-radius:8px;border:1px solid rgba(106,184,138,.3)">📷 本機有照片</span>' : '<span style="font-size:9px;padding:1px 6px;background:rgba(201,169,110,.1);color:var(--gold);border-radius:8px;border:1px solid rgba(201,169,110,.3)">☁ 僅雲端文字</span>'}
+      </div>
+      <div class="det-title">${p.title||''}</div>
+      <div class="det-file">${p.file||''}</div>
+    </div>
+    <div class="pg">
+      <div class="pb"><div class="pb-t">💇 髮型</div><div class="pb-c">${p.hair||'—'}</div></div>
+      <div class="pb"><div class="pb-t">🎽 服裝</div><div class="pb-c">${p.clothing||'—'}</div></div>
+      <div class="pb"><div class="pb-t">💍 配件</div><div class="pb-c">${p.accessory||'—'}</div></div>
+      <div class="pb"><div class="pb-t">🕺 姿態</div><div class="pb-c">${p.pose||'—'}</div></div>
+      <div class="pb full"><div class="pb-t">😊 神情</div><div class="pb-c">${p.expression||'—'}</div></div>
+      <div class="pb full"><div class="pb-t">🏙 場景</div><div class="pb-c">${p.scene_desc||'—'}</div></div>
+      <div class="pb"><div class="pb-t">💡 光線</div><div class="pb-c">${p.light||'—'}</div></div>
+      <div class="pb"><div class="pb-t">📐 角度與手法</div><div class="pb-c">${p.angle||'—'}</div></div>
+      <div class="pb full"><div class="pb-t">🎨 整體風格</div><div class="pb-c">${p.photo_style||'—'}</div></div>
+    </div>
+    <div class="det-tags">
+      ${(p.style||[]).map(t=>`<span class="ct s">${t}</span>`).join('')}
+      ${(p.scene||[]).map(t=>`<span class="ct sc">${t}</span>`).join('')}
+      ${(p.mood||[]).map(t=>`<span class="ct m">${t}</span>`).join('')}
+      ${(p.outfit||[]).map(t=>`<span class="ct">${t}</span>`).join('')}
+    </div>
+    <div class="det-acts">
+      <button class="act-btn act-copy" onclick="copyPrompt('${p.id}')">📋 複製提示詞</button>
+      <button class="act-btn act-del" onclick="deleteRec('${p.id}')">🗑 刪除</button>
+    </div>`;
+
+  document.getElementById('detOv').classList.add('open');
+}
+
+function attachPhoto(id, input){
+  if(!input.files[0]) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    saveImg(id, ev.target.result);
+    toast('✓ 照片已綁定此筆資料');
+    closeDet();
+    render();
+    setTimeout(()=>openDet(id), 100);
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function closeDetOv(e){ if(e&&e.target!==document.getElementById('detOv')) return; closeDet(); }
+function closeDet(){ document.getElementById('detOv').classList.remove('open'); }
+
+function deleteRec(id){
+  if(!confirm('確定刪除這筆資料？\n（照片與提示詞都會一併移除）')) return;
+  DB = DB.filter(x=>x.id!==id);
+  deleteImg(id);
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(DB));
+  deleteFromCloud(id);
+  closeDet();
+  render();
+  toast('已刪除');
+}
+
+function copyPrompt(id){
+  const p = DB.find(x=>x.id===id); if(!p) return;
+  const t = `【${p.title}】(${p.id})\n\n1. 人物\n髮型：${p.hair}\n服裝：${p.clothing}\n配件：${p.accessory}\n姿態：${p.pose}\n神情：${p.expression}\n\n2. 場景與光線\n場景：${p.scene_desc}\n光線：${p.light}\n\n3. 拍攝角度與手法\n${p.angle}\n\n整體風格：${p.photo_style}\n\n標籤：${[...(p.style||[]),...(p.scene||[]),...(p.mood||[]),...(p.outfit||[])].join(' · ')}`;
+  navigator.clipboard.writeText(t)
+    .then(()=>toast('✓ 提示詞已複製'))
+    .catch(()=>toast('複製失敗，請手動選取','err'));
+}
+
+// ════════════════════════════════
+//  UPLOAD & AI
+// ════════════════════════════════
+function openUpload(){
+  pendingFiles = [];
+  document.getElementById('prevWrap').innerHTML = '';
+  document.getElementById('progWrap').style.display = 'none';
+  document.getElementById('progWrap').innerHTML = '';
+  document.getElementById('aiBar').classList.remove('show');
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('upOv').classList.add('open');
+}
+function closeUpOv(e){ if(e&&e.target!==document.getElementById('upOv')) return; closeUp(); }
+function closeUp(){ document.getElementById('upOv').classList.remove('open'); }
+
+function doDrag(e,on){ e.preventDefault(); document.getElementById('dropZone').classList.toggle('drag',on); }
+function doDrop(e){ e.preventDefault(); document.getElementById('dropZone').classList.remove('drag'); onFiles(e.dataTransfer.files); }
+
+function onFiles(files){
+  Array.from(files).forEach(f=>{
+    if(!f.type.startsWith('image/')) return;
+    const r = new FileReader();
+    r.onload = ev=>{
+      pendingFiles.push({file:f, url:ev.target.result});
+      renderPrev();
+      document.getElementById('analyzeBtn').disabled = false;
+    };
+    r.readAsDataURL(f);
+  });
+}
+
+function renderPrev(){
+  document.getElementById('prevWrap').innerHTML = pendingFiles.map((pf,i)=>`
+    <div class="prev-thumb">
+      <img src="${pf.url}" alt="">
+      <button class="prev-rm" onclick="rmPrev(${i})">✕</button>
+    </div>`).join('');
+}
+
+function rmPrev(i){ pendingFiles.splice(i,1); renderPrev(); document.getElementById('analyzeBtn').disabled=pendingFiles.length===0; }
+
+async function doAnalyze(){
+  if(!pendingFiles.length) return;
+  const btn = document.getElementById('analyzeBtn');
+  const prog = document.getElementById('progWrap');
+  const aiBar = document.getElementById('aiBar');
+  btn.disabled = true;
+  prog.style.display = 'flex';
+  aiBar.classList.add('show');
+
+  prog.innerHTML = pendingFiles.map((pf,i)=>`
+    <div class="prog-item" id="pi${i}">
+      <span>🖼</span>
+      <span class="prog-name">${pf.file.name}</span>
+      <span class="prog-badge pb-wait" id="ps${i}">等待中</span>
+    </div>`).join('');
+
+  let added = 0;
+  for(let i=0;i<pendingFiles.length;i++){
+    const pf = pendingFiles[i];
+    document.getElementById('aiTxt').textContent = `分析第 ${i+1}/${pendingFiles.length} 張：${pf.file.name}`;
+    document.getElementById(`ps${i}`).textContent = '分析中';
+    document.getElementById(`ps${i}`).className = 'prog-badge pb-run';
+
+    try{
+      const result = await callClaude(pf.url, pf.file.name);
+      const now = new Date().toISOString();
+      const id = 'P'+Date.now().toString(36).toUpperCase()+''+i;
+      const rec = {
+        id, file:pf.file.name,
+        title: result.title||pf.file.name,
+        style: result.style||[], scene: result.scene||[],
+        mood:  result.mood||[],  outfit: result.outfit||[],
+        hair: result.hair||'', clothing: result.clothing||'',
+        accessory: result.accessory||'', pose: result.pose||'',
+        expression: result.expression||'', scene_desc: result.scene_desc||'',
+        light: result.light||'', angle: result.angle||'',
+        photo_style: result.photo_style||'', created_at: now
+      };
+      // 儲存文字到 DB 和雲端
+      DB.unshift(rec);
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(DB));
+      await pushRecord(rec);
+      // 儲存照片到本機
+      saveImg(id, pf.url);
+      document.getElementById(`ps${i}`).textContent = '✓ 完成';
+      document.getElementById(`ps${i}`).className = 'prog-badge pb-ok';
+      added++;
+      render();
+    }catch(err){
+      console.error(err);
+      document.getElementById(`ps${i}`).textContent = '✗ 失敗';
+      document.getElementById(`ps${i}`).className = 'prog-badge pb-fail';
+      // Fallback: 加入沒有AI分析的記錄
+      const id='P'+Date.now().toString(36).toUpperCase()+''+i;
+      const rec={id,file:pf.file.name,title:pf.file.name,style:['未分類'],scene:[],mood:[],outfit:[],hair:'',clothing:'',accessory:'',pose:'',expression:'',scene_desc:'',light:'',angle:'',photo_style:'AI分析失敗：'+err.message,created_at:new Date().toISOString()};
+      DB.unshift(rec);
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(DB));
+      saveImg(id, pf.url);
+      render();
+    }
+  }
+
+  aiBar.classList.remove('show');
+  btn.disabled = false;
+  closeUp();
+  toast(`✓ 已新增 ${added}/${pendingFiles.length} 張照片`);
+}
+
+async function callClaude(dataUrl, filename){
+  const m = dataUrl.match(/^data:(.+?);base64,(.+)$/);
+  if(!m) throw new Error('無效圖片資料');
+  const [,mtype,b64] = m;
+
+  const sys = `你是專業攝影分析師。請分析照片並以純JSON格式回傳（不加任何markdown語法）：
+{"title":"照片標題（20字以內）","style":["風格"],"scene":["場景"],"mood":["情緒"],"outfit":["服裝"],"hair":"髮型","clothing":"服裝","accessory":"配件","pose":"姿態","expression":"神情","scene_desc":"場景描述","light":"光線","angle":"角度與手法","photo_style":"整體風格"}
+請用繁體中文。style可選：日系、韓系、AI生成、底片膠片、商業形象照、電影感人像、戶外寫真、室內寫真、Cosplay、短影音、學院風。scene可選：戶外草地、戶外公園、台北街頭、台灣騎樓、日式建築、現代建築、室內廚房、室內臥室、室內咖啡廳、室內居家。mood可選：甜美可愛、日系偶像、清新自然、浪漫柔美、冷豔性感、都市時尚、知性文藝、慵懶性感、電影戲劇、陽光活力。`;
+
+  const res = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:'claude-sonnet-4-20250514',
+      max_tokens:1000,
+      system:sys,
+      messages:[{role:'user',content:[
+        {type:'image',source:{type:'base64',media_type:mtype,data:b64}},
+        {type:'text',text:`請分析照片「${filename}」，以JSON格式回傳分析結果。`}
+      ]}]
+    })
+  });
+  if(!res.ok){ const e=await res.json().catch(()=>({})); throw new Error(e.error?.message||`HTTP ${res.status}`); }
+  const data = await res.json();
+  let txt = (data.content[0]?.text||'{}').trim();
+  if(txt.startsWith('```')) txt = txt.replace(/^```(?:json)?\n?/,'').replace(/\n?```$/,'').trim();
+  return JSON.parse(txt);
+}
+
+// ════════════════════════════════
+//  EXPORT
+// ════════════════════════════════
+function doExport(){
+  const blob = new Blob([JSON.stringify(DB,null,2)],{type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'photo-prompts-'+new Date().toISOString().split('T')[0]+'.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('✓ 已匯出提示詞資料');
+}
+
+// ════════════════════════════════
+//  TOAST
+// ════════════════════════════════
+let tTimer = null;
+function toast(msg, type='ok'){
+  document.getElementById('tm').textContent = msg;
+  document.getElementById('td').className = 'td '+type;
+  document.getElementById('toast').classList.add('show');
+  clearTimeout(tTimer);
+  tTimer = setTimeout(()=>document.getElementById('toast').classList.remove('show'), 3000);
+}
+
+// ════════════════════════════════
+//  START
+// ════════════════════════════════
+init();
+</script>
+</body>
+</html>
